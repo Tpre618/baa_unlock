@@ -1,0 +1,6 @@
+id=baa_unlock
+name=小米电池解容（屏蔽BAA）
+version=v1.0
+versionCode=1
+author=ZCode
+description=屏蔽小米 BAA 电池防老化服务（锁压/锁容），保持满充截止电压与可用容量；不改安全中心，保留低电量弹窗。
