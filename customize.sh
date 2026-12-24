@@ -1,5 +1,6 @@
 #!/system/bin/sh
-ui_print "- 小米电池解容（屏蔽 BAA）"
-ui_print "- 屏蔽 vendor.xiaomi.hardware.batteryantiaging-service"
-ui_print "- 保持 smart_fv=0、smart_batt=0，不改安全中心"
-ui_print "- 低电量弹窗由安全中心 PowerSaveService 提供，本模块不触碰"
+ui_print "- 小米电池解容（屏蔽 BAA）v1.1.0"
+ui_print "- 仅优雅停止 batteryantiaging，不强杀进程"
+ui_print "- 不停用 BAA-charger 等充电协商服务"
+ui_print "- 使用合法空 XML/RC 桩 + init 命名空间挂载"
+ui_print "- 不改安全中心，保留低电量弹窗"
