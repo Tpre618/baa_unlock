@@ -40,6 +40,36 @@ tail -n 5 /data/adb/baa_unlock/module.log
 - **卸载模块**　在管理器中卸载并重启。日志保留在 `/data/adb/baa_unlock/`。
 - **无法正常开机**　通过管理器安全模式停用模块。
 
+## v1.3.0 容量对照测试
+
+[下载 v1.3.0 测试包](https://github.com/Tpre618/baa_unlock/raw/refs/heads/main/baa_unlock.zip) · 支持从 v1.2.0 和 v1.2.1 覆盖安装，重启后生效。顶部的 v1.2.1 仅支持调试采样。
+
+在 Root 终端选择一组，尽量让两组使用相同的充电器、环境温度和负载。
+
+```sh
+cd /data/adb/modules/baa_unlock
+sh measure.sh stock   # 恢复原厂 BAA 并启动采样
+```
+
+在 10%～15% 开始充电，保持开机，等报告出现“满充”后拔线，连续放电到 15%。再切换到另一组，重启后重复同样的流程。
+
+```sh
+cd /data/adb/modules/baa_unlock
+sh measure.sh test    # 准备暂停组，执行后需重启
+```
+
+| 命令 | 用途 |
+| --- | --- |
+| `sh measure.sh on` | 保持当前服务状态，开始采样 |
+| `sh measure.sh report` | 读取历史记录并计算两组均值差 |
+| `sh measure.sh off` | 关闭采样，保留数据和当前服务状态 |
+
+独立采样默认关闭。开启后跨重启保留，约每分钟采样一次，深睡期间可能延后。数据保存在 `/data/adb/baa_unlock/capacity.csv`，达到 8 MiB 时停止。先关闭采样，移走旧文件后再开启即可重新记录。
+
+**温度达到 40°C 或低于 15°C 时**，模块尝试恢复原厂服务，采样继续。本次开机内保持原厂接管。`stock` 表示主动选择原厂组，`paused` 表示模块已暂停服务，`fallback` 表示原厂服务正在运行且未主动选择原厂组。混合策略、保护接管、温度模拟、高于 15% 起充或采样中断的记录只供观察。
+
+连续观察到 100% 且 `Full` 至少 45 秒才确认满充。报告以最后一次满充到首次采到 15% 的电荷计数差估算 mAh，并按相邻读数的平均电压加权估算 Wh。中途补电、跳过 15%、间隔超过 30 分钟或采样进程重启会影响对照资格。电量计重新学习可能改变估算值，建议对照多轮结果。
+
 ## 运行机制
 
 启动时要求 BAA 正在运行，电池健康状态为 `Good`，温度满足 **15°C ≤ 电池温度 < 40°C**，且 `smart_fv`、`smart_batt`、`batt_safe_lvl` 和 `batt_safe_vlim` 均为零。
@@ -85,6 +115,6 @@ rm -f /data/adb/baa_unlock/debug
 clang --target=aarch64-linux-android28 -std=gnu11 -Os -Wall -Wextra -Werror '-Wl,-z,max-page-size=16384' '-Wl,-s' -o baa-guard guard.c
 ```
 
-将 `module.prop`、全部 `.sh` 文件和 `baa-guard` 放在 ZIP 根目录。文本文件使用 LF 换行。
+将 `module.prop`、`report.awk`、全部 `.sh` 文件和 `baa-guard` 放在 ZIP 根目录。文本文件使用 LF 换行。
 
 </details>

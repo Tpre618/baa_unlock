@@ -1,6 +1,6 @@
 id=baa_unlock
 name=小米 15 BAA 解容测试（可恢复）
-version=v1.2.1
-versionCode=4
+version=v1.3.0
+versionCode=5
 author=DeepSeek & Codex
 description=开机后按电池状态尝试暂停 BAA，原生监测，按需采样。点击操作可恢复原服务并暂停测试。适配 Xiaomi 15 (dada)，可单独使用。

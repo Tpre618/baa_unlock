@@ -36,5 +36,11 @@ echo "$BOOT" > "$D/owner" || exit 1
 setprop ctl.stop batteryantiaging || { log "stop rejected"; exit 1; }
 wait_for_state stopped || { log "stop not confirmed"; exit 1; }
 log "paused; native guard active"
-./baa-guard watch >> "$D/module.log" 2>&1
-log "guard exited ($?)"
+reason=$(./baa-guard watch 2>> "$D/module.log")
+result=$?
+restore || exit 1
+trap - EXIT
+log "guard exited ($result): $reason"
+if [ "$reason" = "temperature guard" ] && [ -f "$D/measure" ]; then
+    ./baa-guard thermal-event || log "temperature event unavailable"
+fi

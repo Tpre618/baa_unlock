@@ -96,7 +96,12 @@ static void sample(void) {
     fclose(out);
 }
 
+#include "measure.h"
+
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "record")) return record_capacity();
+    if (argc == 2 && !strcmp(argv[1], "thermal-event"))
+        return measuring() && record_row("temperature guard") ? 0 : 1;
     bool watching = argc == 2 && !strcmp(argv[1], "watch");
     if (!watching && (argc != 2 || strcmp(argv[1], "check"))) return 2;
     int temp = open(BAT "temp", O_RDONLY | O_CLOEXEC);
