@@ -1,38 +1,40 @@
 #!/system/bin/sh
-# 后台守护：仅维护 smart_fv / smart_batt = 0（不降满充截止电压、不锁容量）
-# 绝不杀进程、不停止任何系统服务；仅当值非 0 时才写入
-D=/data/adb/baa_unlock
-LOG=$D/module.log
-mkdir -p "$D" 2>/dev/null
+MODDIR=${0%/*}
+. "$MODDIR/common.sh"
 
-SF=/sys/class/xm_power/charger/smart_charge/smart_fv
-SB=/sys/class/xm_power/charger/smart_charge/smart_batt
+inactive() {
+    [ -e "$D/disable" ] || [ -e "$MODDIR/disable" ] || [ -e "$MODDIR/remove" ] || [ ! -f "$MODDIR/module.prop" ]
+}
 
-# 备份原值（只备份一次）
-[ -f "$SF" ] && [ ! -f "$D/orig_smart_fv" ] && cat "$SF" > "$D/orig_smart_fv" 2>/dev/null
-[ -f "$SB" ] && [ ! -f "$D/orig_smart_batt" ] && cat "$SB" > "$D/orig_smart_batt" 2>/dev/null
-
-# 等待开机完成（最多 5 分钟超时，不会无限卡住）
-i=0
-while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; do
-  i=$((i+1))
-  [ "$i" -ge 60 ] && break
-  sleep 5
+[ "$(getprop ro.product.device)" = dada ] || exit 0
+compatible || { log "skip: interface changed"; exit 0; }
+[ "$(getprop ro.boot.mode)" != charger ] || exit 0
+tries=0
+until [ "$(getprop sys.boot_completed)" = 1 ]; do
+    inactive && exit 0
+    tries=$((tries + 1))
+    [ "$tries" -lt 150 ] || exit 0
+    sleep 2
 done
-[ -f "$D/disable" ] && exit 0
-
-echo "[$(date '+%m-%d %H:%M:%S')] daemon running, baa_svc=$(getprop init.svc.batteryantiaging 2>/dev/null), smart_fv=$(cat $SF 2>/dev/null), smart_batt=$(cat $SB 2>/dev/null)" >> "$LOG"
-
-while true; do
-  [ -f "$D/disable" ] && exit 0
-  [ -f /data/adb/modules/baa_unlock/disable ] && exit 0
-  for f in "$SF" "$SB"; do
-    [ -f "$f" ] || continue
-    v=$(cat "$f" 2>/dev/null)
-    case "$v" in
-      ''|*[!0-9]*) continue ;;
-    esac
-    [ "$v" = "0" ] || echo 0 > "$f" 2>/dev/null
-  done
-  sleep 60
-done
+sleep 15
+exec 9>"$D/lock"
+flock -n 9 9>&9 || exit 0
+inactive && exit 0
+if [ -f "$D/module.log" ] && [ "$(stat -c %s "$D/module.log")" -gt 1048576 ]; then
+    mv "$D/module.log" "$D/previous.log" || exit 1
+fi
+if [ "$(cat "$D/owner" 2>/dev/null)" = "$BOOT" ]; then
+    restore
+    exit $?
+fi
+cd "$MODDIR" || exit 1
+[ "$(state)" = running ] || { log "skip: BAA unavailable"; exit 0; }
+reason=$(./baa-guard check) || { log "skip: $reason"; exit 0; }
+trap 'restore' EXIT
+trap 'exit 1' HUP INT TERM
+echo "$BOOT" > "$D/owner" || exit 1
+setprop ctl.stop batteryantiaging || { log "stop rejected"; exit 1; }
+wait_for_state stopped || { log "stop not confirmed"; exit 1; }
+log "paused; native guard active"
+./baa-guard watch >> "$D/module.log" 2>&1
+log "guard exited ($?)"

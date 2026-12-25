@@ -1,6 +1,13 @@
 #!/system/bin/sh
-ui_print "- 小米电池解容（屏蔽 BAA）v1.1.0"
-ui_print "- 仅优雅停止 batteryantiaging，不强杀进程"
-ui_print "- 不停用 BAA-charger 等充电协商服务"
-ui_print "- 使用合法空 XML/RC 桩 + init 命名空间挂载"
-ui_print "- 不改安全中心，保留低电量弹窗"
+[ "$(getprop ro.product.cpu.abi)" = arm64-v8a ] || abort "仅支持 arm64"
+( . "$MODPATH/common.sh" && compatible ) || abort "请检查机型、BAA 服务定义和电池接口"
+if [ -d /data/adb/modules/baa_unlock ]; then
+    grep -qx 'versionCode=3' /data/adb/modules/baa_unlock/module.prop || abort "请先卸载旧版并重启"
+elif [ "$(getprop init.svc.batteryantiaging)" != running ]; then
+    abort "请先恢复 BAA 服务"
+fi
+[ ! -e /data/adb/baa_unlock/orig_smart_fv ] && [ ! -e /data/adb/baa_unlock/orig_smart_batt ] || abort "旧版备份待核对"
+set_perm_recursive "$MODPATH" 0 0 0755 0644
+for script in "$MODPATH"/*.sh; do set_perm "$script" 0 0 0755; done
+set_perm "$MODPATH/baa-guard" 0 0 0755
+ui_print "已准备 BAA v1.2.1，重启后检查运行条件"
